@@ -1,0 +1,32 @@
+{
+  "name": "todo-api-node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Todo API, Node.js + TypeScript backend (Fastify, Kysely).",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "dev": "node --watch src/main.ts",
+    "test": "node --test",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/swagger": "9.9.5",
+    "fastify": "5.12.8",
+    "kysely": "0.29.9",
+    "pg": "8.23.1",
+    "typebox": "1.4.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

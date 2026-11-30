@@ -1,0 +1,158 @@
+name: todo-api
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: todo
+      POSTGRES_PASSWORD: todo
+      POSTGRES_DB: todo
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U todo -d todo"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  dotnet:
+    build: ./dotnet
+    environment:
+      DATABASE_URL: postgres://todo:todo@postgres:5432/todo
+    ports:
+      - "5001:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  node:
+    build: ./node
+    environment:
+      DATABASE_URL: postgres://todo:todo@postgres:5432/todo
+    ports:
+      - "5002:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  go:
+    build: ./go
+    environment:
+      DATABASE_URL: postgres://todo:todo@postgres:5432/todo
+    ports:
+      - "5004:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  rust:
+    build: ./rust
+    environment:
+      DATABASE_URL: postgres://todo:todo@postgres:5432/todo
+    ports:
+      - "5003:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  kong:
+    image: kong:3.9.5
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: "off"
+      KONG_PROXY_ACCESS_LOG: "off"
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+    volumes:
+      - ./gateway/kong.yml:/kong/kong.yml:ro
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      dotnet: { condition: service_healthy }
+      node: { condition: service_healthy }
+      go: { condition: service_healthy }
+      rust: { condition: service_healthy }
+      swagger-ui: { condition: service_started }
+
+  # Swagger UI at http://localhost:8000/docs
+  swagger-ui:
+    image: swaggerapi/swagger-ui:v5.36.0
+    environment:
+      BASE_URL: /docs
+      URLS: >-
+        [{"url":"/docs/contract/openapi.yaml","name":"Contract"},
+         {"url":"/openapi/dotnet.json","name":"dotnet"},
+         {"url":"/openapi/node.json","name":"node"},
+         {"url":"/openapi/go.json","name":"go"},
+         {"url":"/openapi/rust.json","name":"rust"}]
+      URLS_PRIMARY_NAME: Contract
+      PERSIST_AUTHORIZATION: "true"
+    volumes:
+      - ./contract/openapi.yaml:/usr/share/nginx/html/contract/openapi.yaml:ro
+
+  contract-lint:
+    image: redocly/cli:latest
+    profiles: ["tools"]
+    working_dir: /spec
+    volumes:
+      - ./contract:/spec:ro
+    command: ["lint", "openapi.yaml"]
+
+  hurl:
+    image: ghcr.io/orange-opensource/hurl:8.1.0
+    profiles: ["tools"]
+    working_dir: /tests
+    volumes:
+      - ./contract-tests:/tests
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  smoke:
+    image: node:26-alpine
+    profiles: ["tools"]
+    working_dir: /smoke
+    volumes:
+      - ./smoke-tests:/smoke:ro
+    environment:
+      SMOKE_HOSTS: compose
+      SMOKE_TARGET: ${SMOKE_TARGET:-all}
+      SMOKE_BASE_URL: ${SMOKE_BASE_URL:-}
+      API_KEY: ${API_KEY:-demo-api-key}
+    command: ["sh", "-c", "node preflight.mjs && node --test --test-concurrency=1 --test-reporter=spec"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  sqlc:
+    image: sqlc/sqlc:1.31.1
+    profiles: ["tools"]
+    working_dir: /src/go
+    volumes:
+      - .:/src
+
+  rust-dev:
+    build:
+      context: ./rust
+      dockerfile: Dockerfile.dev
+    profiles: ["tools"]
+    working_dir: /src/rust
+    environment:
+      DATABASE_URL: postgres://todo:todo@postgres:5432/todo
+      SQLX_OFFLINE: "true"
+    volumes:
+      - .:/src
+      - rust-cargo-registry:/usr/local/cargo/registry
+      - rust-target:/src/rust/target
+
+volumes:
+  pgdata:
+  rust-cargo-registry:
+  rust-target:

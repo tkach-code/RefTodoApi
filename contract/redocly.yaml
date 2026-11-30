@@ -1,0 +1,9 @@
+# Lint config for openapi.yaml (run with `make contract-lint`).
+extends:
+  - recommended
+
+rules:
+  # The servers are deliberately localhost: this is a local Docker demo.
+  no-server-example.com: off
+  # /health and /openapi.json take no input, so they have no 4xx responses.
+  operation-4xx-response: off

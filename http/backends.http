@@ -1,0 +1,13 @@
+# Endpoints only reachable on a backend directly, not through the gateway.
+# Select a backend environment (Ctrl+Alt+E): dotnet, node, rust or go.
+
+@baseUrl = http://localhost:5000
+
+### Health, including the database connection: 200 {"status":"ok"}, or 503 while Postgres is down
+GET {{baseUrl}}/health
+
+### The backend's own generated OpenAPI document
+GET {{baseUrl}}/openapi.json
+
+### Any API call works without a key here: only the gateway checks it
+GET {{baseUrl}}/api/v1/todos?pageSize=1

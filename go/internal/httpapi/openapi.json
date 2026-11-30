@@ -1,0 +1,165 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Todo API (go backend)",
+    "version": "1.0.0",
+    "description": "Maintained by hand next to the handlers in this package and embedded into the binary (go:embed). Errors are RFC 9457 Problem Details."
+  },
+  "paths": {
+    "/api/v1/todos": {
+      "get": {
+        "operationId": "listTodoItems",
+        "summary": "List todo items, one page at a time",
+        "tags": ["Todo items"],
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647, "default": 1 } },
+          { "name": "pageSize", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+        ],
+        "responses": {
+          "200": { "description": "One page of todo items", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TodoItemPage" } } } },
+          "400": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "post": {
+        "operationId": "createTodoItem",
+        "summary": "Create a todo item",
+        "tags": ["Todo items"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TodoItemWrite" } } } },
+        "responses": {
+          "201": { "description": "Created", "headers": { "Location": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TodoItem" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "415": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/todos/{id}": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+      "get": {
+        "operationId": "getTodoItem",
+        "summary": "Get one todo item",
+        "tags": ["Todo items"],
+        "responses": {
+          "200": { "description": "The todo item", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TodoItem" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "put": {
+        "operationId": "replaceTodoItem",
+        "summary": "Replace a todo item",
+        "tags": ["Todo items"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TodoItemWrite" } } } },
+        "responses": {
+          "200": { "description": "The replaced todo item", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TodoItem" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "415": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "patch": {
+        "operationId": "patchTodoItem",
+        "summary": "Partially update a todo item (JSON Merge Patch)",
+        "tags": ["Todo items"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": { "schema": { "$ref": "#/components/schemas/TodoItemPatch" } },
+            "application/json": { "schema": { "$ref": "#/components/schemas/TodoItemPatch" } }
+          }
+        },
+        "responses": {
+          "200": { "description": "The updated todo item", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TodoItem" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "415": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTodoItem",
+        "summary": "Delete a todo item",
+        "tags": ["Todo items"],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Priority": { "type": "string", "enum": ["low", "medium", "high"] },
+      "TodoItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "description", "priority", "isCompleted", "dueDate", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "description": { "type": ["string", "null"], "maxLength": 2000 },
+          "priority": { "$ref": "#/components/schemas/Priority" },
+          "isCompleted": { "type": "boolean" },
+          "dueDate": { "type": ["string", "null"], "format": "date" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TodoItemPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize", "totalItems", "totalPages"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/TodoItem" } },
+          "page": { "type": "integer" },
+          "pageSize": { "type": "integer" },
+          "totalItems": { "type": "integer" },
+          "totalPages": { "type": "integer" }
+        }
+      },
+      "TodoItemWrite": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "description": { "type": ["string", "null"], "maxLength": 2000 },
+          "priority": { "$ref": "#/components/schemas/Priority" },
+          "isCompleted": { "type": "boolean" },
+          "dueDate": { "type": ["string", "null"], "format": "date" }
+        }
+      },
+      "TodoItemPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "description": { "type": ["string", "null"], "maxLength": 2000 },
+          "priority": { "$ref": "#/components/schemas/Priority" },
+          "isCompleted": { "type": "boolean" },
+          "dueDate": { "type": ["string", "null"], "format": "date" }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": ["type", "title", "status", "detail", "instance"],
+        "properties": {
+          "type": { "type": "string", "format": "uri" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string" },
+          "instance": { "type": "string" },
+          "errors": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } }
+        }
+      }
+    },
+    "responses": {
+      "Problem": {
+        "description": "RFC 9457 Problem Details",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      }
+    }
+  }
+}

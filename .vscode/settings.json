@@ -1,0 +1,23 @@
+{
+  // REST Client (humao.rest-client) environments for the .http files in http/.
+  // Pick one with "Rest Client: Switch Environment" (Ctrl+Alt+E), shown in the status bar.
+  "rest-client.environmentVariables": {
+    "$shared": {
+      "apiKey": "demo-api-key",
+      "seedId": "01a0f67a-3800-7287-b4be-8dc448864fa5",
+      "unknownId": "01a0f67a-3800-7287-b4be-000000000000"
+    },
+    "gateway": { "baseUrl": "http://localhost:8000" },
+    "dotnet": { "baseUrl": "http://localhost:5001" },
+    "node": { "baseUrl": "http://localhost:5002" },
+    "rust": { "baseUrl": "http://localhost:5003" },
+    "go": { "baseUrl": "http://localhost:5004" }
+  },
+
+  // Smoke suite in the Test Explorer (connor4312.nodejs-testing). Runs on the host against the
+  // published ports, so the stack must be up (`make up`). The node backend's unit tests stay out.
+  "nodejs-testing.include": ["./smoke-tests"],
+  "nodejs-testing.concurrency": 1, // one file at a time: the list test needs its todo items to be the newest
+  "nodejs-testing.pretest": ["node", "smoke-tests/preflight.mjs"],
+  "nodejs-testing.env": { "SMOKE_TARGET": "all" }
+}

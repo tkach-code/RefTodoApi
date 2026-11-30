@@ -1,0 +1,168 @@
+# Kong declarative (DB-less) configuration: the gateway's entire behavior. See ADR-0002.
+# Validate with `make gateway-validate`; apply by restarting Kong (`make gateway-up`).
+_format_version: "3.0"
+
+upstreams:
+  # The four interchangeable backends, round-robin with equal weights.
+  - name: todo-backends
+    algorithm: round-robin
+    healthchecks:
+      # Active: probe /health; a backend whose database is down answers 503 and leaves the rotation.
+      active:
+        type: http
+        http_path: /health
+        timeout: 2
+        healthy:
+          interval: 2
+          successes: 1
+        unhealthy:
+          interval: 2
+          http_failures: 2
+          tcp_failures: 1
+          timeouts: 1
+      # Passive: a backend that refuses connections is taken out immediately, between probes.
+      passive:
+        type: http
+        unhealthy:
+          tcp_failures: 1
+          timeouts: 1
+    targets:
+      - target: dotnet:8080
+        weight: 100
+      - target: node:8080
+        weight: 100
+      - target: go:8080
+        weight: 100
+      - target: rust:8080
+        weight: 100
+
+services:
+  - name: todo-api
+    host: todo-backends # the upstream above
+    port: 8080
+    protocol: http
+    retries: 3 # a connection failure is retried on another backend, so the consumer never sees it
+    routes:
+      - name: todo-api
+        # "/api/v1/" (not "/api/v1"): Kong matches path prefixes as plain strings, so "/api/v1" would
+        # also match "/api/v1foo".
+        paths: ["/api/v1/"]
+        strip_path: false
+        plugins:
+          - name: key-auth
+            config:
+              key_names: ["X-API-Key"]
+              key_in_header: true
+              key_in_query: false
+              key_in_body: false
+              hide_credentials: true # backends never see the key
+          - name: rate-limiting
+            config:
+              minute: 60
+              limit_by: consumer
+              policy: local # counters in Kong's own memory: fine for a single Kong instance
+
+  # Each backend's own generated OpenAPI document, by name and without an API key. preserve_host:
+  # backends that build server URLs from the Host header (ASP.NET) then advertise localhost:8000, not
+  # an internal name like dotnet:8080 that a browser can't reach.
+  - name: openapi-dotnet
+    url: http://dotnet:8080/openapi.json
+    routes: [{ name: openapi-dotnet, paths: ["~/openapi/dotnet\\.json$"], strip_path: true, preserve_host: true }]
+  - name: openapi-node
+    url: http://node:8080/openapi.json
+    routes: [{ name: openapi-node, paths: ["~/openapi/node\\.json$"], strip_path: true, preserve_host: true }]
+  - name: openapi-go
+    url: http://go:8080/openapi.json
+    routes: [{ name: openapi-go, paths: ["~/openapi/go\\.json$"], strip_path: true, preserve_host: true }]
+  - name: openapi-rust
+    url: http://rust:8080/openapi.json
+    routes: [{ name: openapi-rust, paths: ["~/openapi/rust\\.json$"], strip_path: true, preserve_host: true }]
+
+  # Swagger UI (ticket 08), served by its own container under /docs. No API key: the docs are public;
+  # "Try it out" calls go to /api/v1/ and need the key (Authorize button).
+  - name: swagger-ui
+    url: http://swagger-ui:8080
+    routes:
+      - name: swagger-ui
+        paths: ["/docs"]
+        strip_path: false # the container itself serves under /docs (BASE_URL)
+
+consumers:
+  # The single demo consumer and its long-lived API key. Deliberately the simplest possible setup:
+  # the key lives here, in the repo, because it is a demo key (see spec "Gateway").
+  - username: demo
+    keyauth_credentials:
+      - key: demo-api-key
+
+plugins:
+  # X-Request-Id: kept when the consumer sends one, generated otherwise; passed to the backends and
+  # returned to the consumer.
+  - name: correlation-id
+    config:
+      header_name: X-Request-Id
+      generator: uuid
+      echo_downstream: true
+
+  # One JSON line per request on stdout (`make logs-kong`).
+  - name: file-log
+    config:
+      path: /dev/stdout
+      reopen: false
+
+  # Kong's own error responses (no key, rate limited, no healthy backend, no route) as RFC 9457
+  # Problem Details, shaped exactly like the backends' errors. Responses from a backend
+  # (source "service") pass through untouched.
+  - name: post-function
+    config:
+      header_filter:
+        - |
+          if kong.response.get_source() == "service" then
+            return
+          end
+          local problems = {
+            [400] = { "bad-request", "Bad Request", "The request is malformed." },
+            [401] = { "unauthorized", "Unauthorized", "A valid API key is required." },
+            [404] = { "not-found", "Not Found", "The requested resource was not found." },
+            [429] = { "rate-limited", "Too Many Requests", "The rate limit has been exceeded." },
+            [500] = { "internal", "Internal Server Error", "An unexpected error occurred." },
+            [502] = { "service-unavailable", "Service Unavailable", "No backend is available to handle the request." },
+            [503] = { "service-unavailable", "Service Unavailable", "No backend is available to handle the request." },
+            [504] = { "service-unavailable", "Service Unavailable", "No backend is available to handle the request." },
+          }
+          local status = kong.response.get_status()
+          local problem = problems[status]
+          if not problem then
+            return
+          end
+          -- JSON is built by hand: the sandbox has no cjson, and Lua tables don't keep key order.
+          local function str(s)
+            return '"' .. (s:gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end)) .. '"'
+          end
+          local path = kong.request.get_raw_path() or "/"
+          local body = '{"type":"https://todo.example/problems/' .. problem[1] .. '"'
+            .. ',"title":' .. str(problem[2])
+            .. ',"status":' .. status
+            .. ',"detail":' .. str(problem[3])
+            .. ',"instance":' .. str(path)
+          if status == 400 then
+            body = body .. ',"errors":{}'
+          end
+          kong.ctx.plugin.problem_body = body .. "}"
+          kong.response.set_header("Content-Type", "application/problem+json")
+          kong.response.clear_header("Content-Length")
+          -- Every response carries X-Request-Id, even when Kong stops the request before
+          -- correlation-id runs (key-auth rejects it, or no route matches): the consumer's own id,
+          -- else nginx's per-request id.
+          if not kong.response.get_header("X-Request-Id") then
+            kong.response.set_header("X-Request-Id", kong.request.get_header("X-Request-Id") or ngx.var.request_id)
+          end
+      body_filter:
+        - |
+          local body = kong.ctx.plugin.problem_body
+          if not body then
+            return
+          end
+          -- Swallow Kong's original body chunk by chunk, then emit the problem once, at the end.
+          if kong.response.get_raw_body() ~= nil then
+            kong.response.set_raw_body(body)
+          end

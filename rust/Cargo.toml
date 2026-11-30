@@ -1,0 +1,33 @@
+[package]
+name = "todo-api"
+version = "1.0.0"
+edition = "2024"
+publish = false
+description = "Todo API, Rust backend (axum, sqlx)."
+
+[dependencies]
+async-trait = "0.1"
+axum = "0.8.9"
+form_urlencoded = "1"
+futures-util = "0.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+# No TLS feature: the database is on the local Docker network.
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "macros", "uuid", "time"] }
+thiserror = "2"
+time = { version = "0.3.55", features = ["formatting", "parsing", "macros"] }
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net", "signal", "time", "io-util"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["json", "env-filter"] }
+utoipa = "6.0.0"
+uuid = { version = "1.29.3", features = ["v4", "v7"] }
+validator = { version = "0.21.0", features = ["derive"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+strip = true

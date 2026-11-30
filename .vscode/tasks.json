@@ -1,0 +1,31 @@
+{
+  // Terminal → Run Task…: the same make targets as on the command line.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "test-smoke",
+      "detail": "Smoke suite in its container: all four backends, the gateway and the cross-backend test",
+      "type": "shell",
+      "command": "make test-smoke",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "test-smoke: one target",
+      "detail": "Smoke suite against one target",
+      "type": "shell",
+      "command": "make test-smoke TARGET=${input:smokeTarget}",
+      "group": "test",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "smokeTarget",
+      "type": "pickString",
+      "description": "Which target?",
+      "options": ["gateway", "dotnet", "node", "rust", "go"],
+      "default": "gateway"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+# Gateway-only behavior (Kong). Select the "gateway" environment (Ctrl+Alt+E).
+@baseUrl = http://localhost:8000
+
+# These requests don't apply to a backend called directly: backends have no API key check, rate
+# limit, /docs or /openapi/<backend>.json.
+
+### ─── Load balancing ────────────────────────────────────────────────────────
+
+### Send this a few times: X-Backend cycles through dotnet, node, go and rust
+GET {{baseUrl}}/api/v1/todos?pageSize=1
+X-API-Key: {{apiKey}}
+
+
+### ─── API key (key-auth) ────────────────────────────────────────────────────
+
+### No key: 401 Problem Details from Kong (no X-Backend: no backend was called)
+GET {{baseUrl}}/api/v1/todos
+
+### Wrong key: the same 401
+GET {{baseUrl}}/api/v1/todos
+X-API-Key: not-the-right-key
+
+### Writes are protected too
+POST {{baseUrl}}/api/v1/todos
+Content-Type: application/json
+
+{
+  "title": "Without a key"
+}
+
+
+### ─── Rate limiting (60 requests/minute per consumer) ───────────────────────
+
+### Check the X-RateLimit-Remaining-Minute, RateLimit-Remaining and RateLimit-Reset headers.
+### Past 60 requests in a minute: 429 Problem Details with Retry-After.
+GET {{baseUrl}}/api/v1/todos?pageSize=1
+X-API-Key: {{apiKey}}
+
+
+### ─── Kong's own errors ─────────────────────────────────────────────────────
+
+### Path outside any route: 404 Problem Details from Kong
+GET {{baseUrl}}/nothing-here
+
+### "/api/v1" without the trailing slash is outside the API route too: 404 from Kong
+GET {{baseUrl}}/api/v1
+X-API-Key: {{apiKey}}
+
+
+### ─── Docs (no key needed) ──────────────────────────────────────────────────
+
+### Swagger UI (open http://localhost:8000/docs in a browser for the real thing)
+GET {{baseUrl}}/docs/
+
+### The hand-written contract, as shown in Swagger UI
+GET {{baseUrl}}/docs/contract/openapi.yaml
+
+### Each backend's own generated OpenAPI document
+GET {{baseUrl}}/openapi/dotnet.json
+
+###
+GET {{baseUrl}}/openapi/node.json
+
+###
+GET {{baseUrl}}/openapi/go.json
+
+###
+GET {{baseUrl}}/openapi/rust.json

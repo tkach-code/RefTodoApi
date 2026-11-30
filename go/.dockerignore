@@ -1,0 +1,6 @@
+**/*_test.go
+bin/
+Dockerfile
+compose.yaml
+sqlc.yaml
+internal/infrastructure/postgres/queries.sql

@@ -1,0 +1,40 @@
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Rust
+target/
+
+# Go
+go/bin/
+*.exe
+*.test
+*.out
+
+# Environment files (none are needed today; keep examples committable)
+.env
+.env.*
+!.env.example
+
+# Contract test reports
+contract-tests/reports/
+
+# IDE / OS
+.vs/
+# Shared VS Code settings (REST Client environments, recommended extensions) are committed.
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/tasks.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

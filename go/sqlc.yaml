@@ -1,0 +1,22 @@
+# sqlc generates type-safe query code from SQL. Run `make go-generate` after changing queries.sql or the
+# schema. The schema is read straight from db/init (owned by the database, ADR-0003).
+version: "2"
+sql:
+  - engine: postgresql
+    schema: ../db/init/01-schema.sql
+    queries: internal/infrastructure/postgres/queries.sql
+    gen:
+      go:
+        package: sqlcdb
+        out: internal/infrastructure/postgres/sqlcdb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          # Go 1.27's standard library uuid package instead of pgtype.UUID.
+          - db_type: uuid
+            go_type: { import: "uuid", type: "UUID" }
+          - db_type: timestamptz
+            go_type: { import: "time", type: "Time" }
+          - db_type: date
+            nullable: true
+            go_type: { import: "time", type: "Time", pointer: true }

@@ -1,0 +1,8 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Todo API" type="NodeJSConfigurationType" path-to-js-file="$PROJECT_DIR$/src/main.ts" working-dir="$PROJECT_DIR$">
+    <envs>
+      <env name="DATABASE_URL" value="postgres://todo:todo@localhost:5432/todo" />
+    </envs>
+    <method v="2" />
+  </configuration>
+</component>

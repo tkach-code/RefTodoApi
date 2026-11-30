@@ -1,0 +1,207 @@
+# Todo API requests: run against the gateway or any single backend.
+#
+# Setup: install the REST Client extension (humao.rest-client; VS Code recommends it for this repo),
+# then pick an environment with Ctrl+Alt+E: gateway (:8000), dotnet (:5001), node (:5002),
+# rust (:5003) or go (:5004). Environments are defined in .vscode/settings.json.
+# Click "Send Request" above any request. Start the system with `make up` first.
+#
+# The X-API-Key header is required by the gateway and simply ignored by a backend called directly.
+# Through the gateway the rate limit is 60 requests/minute; X-Backend shows who answered.
+#
+# Run the "Lifecycle" requests top to bottom: later ones reuse the id the create request returned.
+
+@json = application/json
+@baseUrl = http://localhost:8080
+@apiKey = dev-key
+@seedId = 01A0F67A-3800-7287-B4BE-8DC448864FA5
+@unknownId = 00000000-0000-0000-0000-000000000000
+
+
+### ─── Read ──────────────────────────────────────────────────────────────────
+
+### List, first page (default pageSize 20, newest first)
+GET {{baseUrl}}/api/v1/todos
+X-API-Key: {{apiKey}}
+
+### List, a specific page and size
+GET {{baseUrl}}/api/v1/todos?page=2&pageSize=5
+X-API-Key: {{apiKey}}
+
+### List, a page past the end: 200 with an empty items array
+GET {{baseUrl}}/api/v1/todos?page=99
+X-API-Key: {{apiKey}}
+
+### Get one seeded todo item
+GET {{baseUrl}}/api/v1/todos/{{seedId}}
+X-API-Key: {{apiKey}}
+
+### Get with an uppercase id: ids are case-insensitive, the response uses lowercase
+GET {{baseUrl}}/api/v1/todos/01A0F67A-3800-7287-B4BE-8DC448864FA5
+X-API-Key: {{apiKey}}
+
+### Your own X-Request-Id is echoed back
+GET {{baseUrl}}/api/v1/todos?pageSize=1
+X-API-Key: {{apiKey}}
+X-Request-Id: vscode-{{$guid}}
+
+
+### ─── Lifecycle: create → get → replace → patch → delete ───────────────────
+
+### Create: 201 with a Location header; the title is trimmed
+# @name created
+POST {{baseUrl}}/api/v1/todos
+X-API-Key: {{apiKey}}
+Content-Type: {{json}}
+
+{
+  "title": "  Try the API from VS Code",
+  "description": "Created by http/todos.http",
+  "priority": "high",
+  "dueDate": "2026-12-31"
+}
+
+### Get the item just created (follows the Location header)
+GET {{baseUrl}}{{created.response.headers.Location}}
+X-API-Key: {{apiKey}}
+
+### Replace (PUT): fields left out reset to defaults (description and dueDate become null, priority medium)
+PUT {{baseUrl}}/api/v1/todos/{{created.response.body.$.id}}
+X-API-Key: {{apiKey}}
+Content-Type: {{json}}
+
+{
+  "title": "Replaced title"
+}
+
+### Patch (JSON Merge Patch): only the fields sent change
+PATCH {{baseUrl}}/api/v1/todos/{{created.response.body.$.id}}
+X-API-Key: {{apiKey}}
+Content-Type: application/merge-patch+json
+
+{
+  "isCompleted": true,
+  "dueDate": "2027-01-15"
+}
+
+### Patch with null: clears an optional field (description, dueDate)
+PATCH {{baseUrl}}/api/v1/todos/{{created.response.body.$.id}}
+X-API-Key: {{apiKey}}
+Content-Type: application/merge-patch+json
+
+{
+  "dueDate": null
+}
+
+### Patch with an empty object: changes nothing, but bumps updatedAt
+PATCH {{baseUrl}}/api/v1/todos/{{created.response.body.$.id}}
+X-API-Key: {{apiKey}}
+Content-Type: application/merge-patch+json
+
+{}
+
+### Delete: 204, empty body
+DELETE {{baseUrl}}/api/v1/todos/{{created.response.body.$.id}}
+X-API-Key: {{apiKey}}
+
+### Delete again: 404, it is gone
+DELETE {{baseUrl}}/api/v1/todos/{{created.response.body.$.id}}
+X-API-Key: {{apiKey}}
+
+
+### ─── Validation errors: 422 Problem Details ────────────────────────────────
+
+### Title missing
+POST {{baseUrl}}/api/v1/todos
+X-API-Key: {{apiKey}}
+Content-Type: {{json}}
+
+{
+  "description": "no title"
+}
+
+### Many errors at once: every field reported, keys sorted by code point
+POST {{baseUrl}}/api/v1/todos
+X-API-Key: {{apiKey}}
+Content-Type: {{json}}
+
+{
+  "title": "   ",
+  "priority": "urgent",
+  "isCompleted": "yes",
+  "dueDate": "2026-02-30",
+  "description": 42,
+  "done": true,
+  "id": "read-only"
+}
+
+### Wrong JSON type: 422 "must be a string", not 400
+POST {{baseUrl}}/api/v1/todos
+X-API-Key: {{apiKey}}
+Content-Type: {{json}}
+
+{
+  "title": 123
+}
+
+### Null on a required field in a PATCH
+PATCH {{baseUrl}}/api/v1/todos/{{seedId}}
+X-API-Key: {{apiKey}}
+Content-Type: application/merge-patch+json
+
+{
+  "title": null,
+  "priority": null
+}
+
+
+### ─── Request errors: 400 / 404 / 405 / 415 ─────────────────────────────────
+
+### Invalid paging: 400 with errors.page and errors.pageSize
+GET {{baseUrl}}/api/v1/todos?page=0&pageSize=500
+X-API-Key: {{apiKey}}
+
+### Id that is not a UUID: 400
+GET {{baseUrl}}/api/v1/todos/not-a-uuid
+X-API-Key: {{apiKey}}
+
+### Unknown id: 404
+GET {{baseUrl}}/api/v1/todos/{{unknownId}}
+X-API-Key: {{apiKey}}
+
+### PUT to an unknown id: 404 (PUT never creates)
+PUT {{baseUrl}}/api/v1/todos/{{unknownId}}
+X-API-Key: {{apiKey}}
+Content-Type: {{json}}
+
+{
+  "title": "Ghost"
+}
+
+### Body that is not valid JSON: 400
+POST {{baseUrl}}/api/v1/todos
+X-API-Key: {{apiKey}}
+Content-Type: {{json}}
+
+{"title": "Broken",
+
+### Body that is JSON but not an object: 400
+POST {{baseUrl}}/api/v1/todos
+X-API-Key: {{apiKey}}
+Content-Type: {{json}}
+
+["not", "an", "object"]
+
+### Unsupported content type: 415
+POST {{baseUrl}}/api/v1/todos
+X-API-Key: {{apiKey}}
+Content-Type: text/plain
+
+title=Plain text
+
+### Method not allowed: 405 with Allow: GET, POST
+DELETE {{baseUrl}}/api/v1/todos
+X-API-Key: {{apiKey}}
+
+### Trailing slash is a different, unknown route: 404
+GET {{baseUrl}}/api/v1/todos/
+X-API-Key: {{apiKey}}

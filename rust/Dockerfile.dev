@@ -1,0 +1,8 @@
+# Development toolchain for the Rust backend: cargo, clippy, rustfmt and sqlx-cli on Linux.
+# Used by the `make rust-*` targets (compose service `rust-dev`) so building does not depend on the
+# host's Rust setup.
+FROM rust:1.99-slim
+RUN rustup component add clippy rustfmt \
+    && cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres \
+    && rm -rf /usr/local/cargo/registry
+WORKDIR /src/rust
