@@ -4,7 +4,7 @@ namespace Todo.Infrastructure.Persistence;
 
 /// <summary>
 /// Maps the existing <c>todo_items</c> table. There are no EF migrations: the schema lives in
-/// db/init/01-schema.sql and must be kept in sync by hand (ADR-0003).
+/// db/init/01-schema.sql and must be kept in sync by hand.
 /// </summary>
 public sealed class TodoDbContext(DbContextOptions<TodoDbContext> options) : DbContext(options)
 {

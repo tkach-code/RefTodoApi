@@ -1,6 +1,6 @@
 -- Seed data: 45 todo items with fixed UUIDv7 ids (timestamp part = created_at).
 -- Generated deterministically; contract tests rely on these exact ids and values.
--- Runs only when the Postgres data volume is empty (see ADR-0003). Reseed with: make db-reset
+-- Runs only when the Postgres data volume is empty. Reseed with: make db-reset
 
 INSERT INTO todo_items (id, title, description, priority, is_completed, due_date, created_at, updated_at) VALUES
   ('01a0f67a-3800-7287-b4be-8dc448864fa5', 'Buy groceries', 'Milk, eggs, bread, coffee and some fruit.', 'low', true, '2026-10-04', '2026-10-01T08:00:00.000Z', '2026-10-02T10:00:00.000Z'),

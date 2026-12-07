@@ -25,5 +25,5 @@ make test-contract TARGET=go
 docker compose -f go/compose.yaml up -d --build --wait     # standalone, with its own Postgres
 ```
 
-sqlc reads the schema straight from `../db/init/01-schema.sql`. `internal/httpapi/openapi.json` is maintained by hand: Go has no reflection-based generator, and generating server code from the contract is ruled out by ADR-0001. Update it when routes or shapes change.
+sqlc reads the schema straight from `../db/init/01-schema.sql`. `internal/httpapi/openapi.json` is maintained by hand: Go has no reflection-based generator, and generating server code from the contract.. Update it when routes or shapes change.
 

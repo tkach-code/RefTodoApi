@@ -1,7 +1,7 @@
 import { Kysely, PostgresDialect, type ColumnType } from 'kysely';
 import pg from 'pg';
 
-/** Row model for the `todo_items` table (schema owned by db/init, see ADR-0003). */
+/** Row model for the `todo_items` table (schema owned by db/init. */
 export interface TodoItemsTable {
   id: string;
   title: string;

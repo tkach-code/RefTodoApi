@@ -1,4 +1,4 @@
--- Schema for the Todo API. Owned by the database, not by any backend (see ADR-0003).
+-- Schema for the Todo API. Owned by the database, not by any backend.
 -- Runs only when the Postgres data volume is empty. Apply changes with: make db-reset
 
 CREATE TABLE todo_items (

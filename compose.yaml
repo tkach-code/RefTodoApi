@@ -85,7 +85,7 @@ services:
 
   # Swagger UI at http://localhost:8000/docs
   swagger-ui:
-    image: swaggerapi/swagger-ui:v5.36.0
+    build: ./contract # stock Swagger UI + the demo API key filled in
     environment:
       BASE_URL: /docs
       URLS: >-

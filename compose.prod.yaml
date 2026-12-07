@@ -1,0 +1,129 @@
+name: todo-api-prod
+
+x-defaults: &defaults
+  restart: unless-stopped
+  pull_policy: always
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-backend: &backend
+  <<: *defaults
+  environment:
+    DATABASE_URL: postgres://todo:e69ad28b51ad926e0048bcb7b0970484@postgres:5432/todo
+  depends_on:
+    postgres:
+      condition: service_healthy
+  # Health checks come from each image's HEALTHCHECK (GET /health on :8080).
+
+services:
+  # Official image from Docker Hub. The schema comes from the todo-schema config below
+  # (production starts with no data).
+  postgres:
+    <<: *defaults
+    image: postgres:18-alpine
+    configs:
+      - source: todo-schema
+        target: /docker-entrypoint-initdb.d/01-schema.sql
+    environment:
+      POSTGRES_USER: todo
+      # Same password as in DATABASE_URL above: change both together.
+      POSTGRES_PASSWORD: e69ad28b51ad926e0048bcb7b0970484
+      POSTGRES_DB: todo
+    # No published port: only the backends inside this stack can reach the database.
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U todo -d todo"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  dotnet:
+    <<: *backend
+    image: ${REGISTRY:-registry-server.micropigmentacion.cc}/todo-api-dotnet:${TAG:-latest}
+    ports:
+      - "6601:8080"
+
+  node:
+    <<: *backend
+    image: ${REGISTRY:-registry-server.micropigmentacion.cc}/todo-api-node:${TAG:-latest}
+    ports:
+      - "6602:8080"
+
+  rust:
+    <<: *backend
+    image: ${REGISTRY:-registry-server.micropigmentacion.cc}/todo-api-rust:${TAG:-latest}
+    ports:
+      - "6603:8080"
+
+  go:
+    <<: *backend
+    image: ${REGISTRY:-registry-server.micropigmentacion.cc}/todo-api-go:${TAG:-latest}
+    ports:
+      - "6604:8080"
+
+  kong:
+    <<: *defaults
+    image: ${REGISTRY:-registry-server.micropigmentacion.cc}/todo-api-kong:${TAG:-latest}
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: "off"
+      KONG_PROXY_ACCESS_LOG: "off"
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+    ports:
+      - "3001:8000"
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    depends_on:
+      dotnet: { condition: service_healthy }
+      node: { condition: service_healthy }
+      go: { condition: service_healthy }
+      rust: { condition: service_healthy }
+      swagger-ui: { condition: service_started }
+
+  # Reached only through the gateway at :3001/docs.
+  swagger-ui:
+    <<: *defaults
+    image: ${REGISTRY:-registry-server.micropigmentacion.cc}/todo-api-swagger-ui:${TAG:-latest}
+    environment:
+      BASE_URL: /docs
+      URLS: >-
+        [{"url":"/docs/contract/openapi.yaml","name":"Contract"},
+         {"url":"/openapi/dotnet.json","name":"dotnet"},
+         {"url":"/openapi/node.json","name":"node"},
+         {"url":"/openapi/go.json","name":"go"},
+         {"url":"/openapi/rust.json","name":"rust"}]
+      URLS_PRIMARY_NAME: Contract
+      PERSIST_AUTHORIZATION: "true"
+
+volumes:
+  pgdata:
+
+configs:
+  # Copy of db/init/01-schema.sql: keep the two in step. Postgres runs it only on the first start,
+  # when the pgdata volume is empty. Inline content needs Docker Compose 2.23.1 or newer.
+  todo-schema:
+    content: |
+      CREATE TABLE todo_items (
+          id           uuid        PRIMARY KEY,
+          title        text        NOT NULL,
+          description  text        NULL,
+          priority     text        NOT NULL CHECK (priority IN ('low', 'medium', 'high')),
+          is_completed boolean     NOT NULL,
+          due_date     date        NULL,
+          created_at   timestamptz NOT NULL,
+          updated_at   timestamptz NOT NULL
+      );
+
+      -- Serves the list endpoint's fixed order: created_at DESC, then id DESC.
+      CREATE INDEX ix_todo_items_created_at_id ON todo_items (created_at DESC, id DESC);

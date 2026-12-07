@@ -1,4 +1,4 @@
-# Kong declarative (DB-less) configuration: the gateway's entire behavior. See ADR-0002.
+# Kong declarative (DB-less) configuration: the gateway's entire behavior.
 # Validate with `make gateway-validate`; apply by restarting Kong (`make gateway-up`).
 _format_version: "3.0"
 

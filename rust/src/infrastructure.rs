@@ -21,7 +21,7 @@ pub fn connect(database_url: &str, acquire_timeout: Duration) -> Result<PgPool, 
     PgPoolOptions::new().max_connections(10).acquire_timeout(acquire_timeout).connect_lazy(database_url)
 }
 
-/// Row model for the `todo_items` table (schema owned by db/init, see ADR-0003).
+/// Row model for the `todo_items` table (schema owned by db/init.
 struct TodoItemRow {
     id: Uuid,
     title: String,

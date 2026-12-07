@@ -1,5 +1,5 @@
 # sqlc generates type-safe query code from SQL. Run `make go-generate` after changing queries.sql or the
-# schema. The schema is read straight from db/init (owned by the database, ADR-0003).
+# schema. The schema is read straight from db/init.
 version: "2"
 sql:
   - engine: postgresql

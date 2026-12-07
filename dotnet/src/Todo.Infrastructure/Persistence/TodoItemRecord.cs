@@ -1,6 +1,6 @@
 namespace Todo.Infrastructure.Persistence;
 
-/// <summary>Database row model for the <c>todo_items</c> table (schema owned by db/init, see ADR-0003).</summary>
+/// <summary>Database row model for the <c>todo_items</c> table (schema owned by db/init).</summary>
 public sealed class TodoItemRecord
 {
     public Guid Id { get; set; }

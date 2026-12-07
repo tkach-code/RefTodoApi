@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 
 # --- build -------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+# Runs on the build host's architecture: the framework-dependent publish output is portable IL,
+# so one build serves every target platform (no emulation).
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Restore first, from project files only, so the package layer is cached across code changes.

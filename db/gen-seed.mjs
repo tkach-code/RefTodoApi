@@ -52,7 +52,7 @@ const rows = titles.map((title, i) => {
 
 console.log(`-- Seed data: ${rows.length} todo items with fixed UUIDv7 ids (timestamp part = created_at).
 -- Generated deterministically; contract tests rely on these exact ids and values.
--- Runs only when the Postgres data volume is empty (see ADR-0003). Reseed with: make db-reset
+-- Runs only when the Postgres data volume is empty. Reseed with: make db-reset
 
 INSERT INTO todo_items (id, title, description, priority, is_completed, due_date, created_at, updated_at) VALUES
 ${rows.join(",\n")};`);

@@ -5,8 +5,11 @@ info:
   summary: One Todo REST API, implemented identically by four backends behind a Kong gateway.
   description: |
     This hand-written document is the **contract**: the single source of truth that the dotnet,
-    node, rust and go backends all implement exactly (see ADR-0001). A consumer must not be able
+    node, rust and go backends all implement exactly. A consumer must not be able
     to tell which backend answered, except through the `X-Backend` response header.
+
+    **Demo API key: `demo-api-key`.** Every `/api/v1/...` call through the gateway sends it in the
+    `X-API-Key` header. On this page it is filled in already, so **Try it out** works straight away.
 
     ## Formats every backend must produce exactly
     - JSON field names are camelCase. Optional fields that are empty are sent as explicit `null`, never left out.

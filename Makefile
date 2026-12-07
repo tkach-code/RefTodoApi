@@ -15,7 +15,9 @@ PROJECT := todo-api
 	node-install node-build node-test node-lint node-run node-up \
 	go-generate go-build go-test go-lint go-format go-run go-up \
 	rust-build rust-test rust-lint rust-format rust-prepare rust-run rust-up \
-	gateway-up gateway-validate gateway-reload test-distribution test-failover
+	gateway-up gateway-validate gateway-reload test-distribution test-failover \
+	images-builder images-push images-inspect prod-up prod-down \
+	push-dotnet push-node push-go push-rust push-kong push-swagger-ui
 
 HOST_DATABASE_URL := postgres://todo:todo@localhost:5432/todo
 DOTNET_SLN := dotnet/Todo.slnx
@@ -208,3 +210,56 @@ test-smoke: ## Smoke suite on the running stack: every operation on all four bac
 	@case "$(SMOKE_TARGET)" in all|gateway|dotnet|node|rust|go) ;; \
 		*) echo "TARGET must be one of: gateway dotnet node rust go (or leave it out for all)"; exit 2 ;; esac
 	$(COMPOSE) run --rm -e SMOKE_TARGET=$(SMOKE_TARGET) -e SMOKE_BASE_URL=$(SMOKE_BASE_URL) -e API_KEY=$(API_KEY) smoke
+
+##@ Release images (linux/amd64 + linux/arm64) and the production stack (compose.prod.yaml)
+
+# Override on the command line, e.g. make images-push TAG=1.0.0
+REGISTRY  ?= registry-server.micropigmentacion.cc
+TAG       ?= latest
+PLATFORMS ?= linux/amd64,linux/arm64
+BUILDER   := todo-api-builder
+
+images-builder: ## Create the buildx builder that can build for several platforms (once)
+	@docker buildx inspect $(BUILDER) >/dev/null 2>&1 || \
+		docker buildx create --name $(BUILDER) --driver docker-container --bootstrap
+
+# The database is not built here: compose.prod.yaml uses the official postgres image from Docker Hub.
+images-push: push-dotnet push-node push-go push-rust push-kong push-swagger-ui ## Build and push all images for Intel and ARM
+
+push-dotnet: images-builder ## Build and push the .NET backend image
+	docker buildx build --builder $(BUILDER) --platform $(PLATFORMS) \
+		--tag $(REGISTRY)/todo-api-dotnet:$(TAG) --push ./dotnet
+
+push-node: images-builder ## Build and push the Node backend image
+	docker buildx build --builder $(BUILDER) --platform $(PLATFORMS) \
+		--tag $(REGISTRY)/todo-api-node:$(TAG) --push ./node
+
+push-go: images-builder ## Build and push the Go backend image
+	docker buildx build --builder $(BUILDER) --platform $(PLATFORMS) \
+		--tag $(REGISTRY)/todo-api-go:$(TAG) --push ./go
+
+push-rust: images-builder ## Build and push the Rust backend image
+	docker buildx build --builder $(BUILDER) --platform $(PLATFORMS) \
+		--tag $(REGISTRY)/todo-api-rust:$(TAG) --push ./rust
+
+push-kong: images-builder ## Build and push the gateway image (kong.yml inside)
+	docker buildx build --builder $(BUILDER) --platform $(PLATFORMS) \
+		--tag $(REGISTRY)/todo-api-kong:$(TAG) --push ./gateway
+
+push-swagger-ui: images-builder ## Build and push the Swagger UI image (openapi.yaml inside)
+	docker buildx build --builder $(BUILDER) --platform $(PLATFORMS) \
+		--tag $(REGISTRY)/todo-api-swagger-ui:$(TAG) --push ./contract
+
+images-inspect: ## Show which platforms each pushed image has
+	docker buildx imagetools inspect $(REGISTRY)/todo-api-dotnet:$(TAG)
+	docker buildx imagetools inspect $(REGISTRY)/todo-api-node:$(TAG)
+	docker buildx imagetools inspect $(REGISTRY)/todo-api-go:$(TAG)
+	docker buildx imagetools inspect $(REGISTRY)/todo-api-rust:$(TAG)
+	docker buildx imagetools inspect $(REGISTRY)/todo-api-kong:$(TAG)
+	docker buildx imagetools inspect $(REGISTRY)/todo-api-swagger-ui:$(TAG)
+
+prod-up: ## Run compose.prod.yaml locally from the registry images
+	REGISTRY=$(REGISTRY) TAG=$(TAG) docker compose -f compose.prod.yaml up -d --wait
+
+prod-down: ## Stop the local production stack (keeps its database volume)
+	REGISTRY=$(REGISTRY) TAG=$(TAG) docker compose -f compose.prod.yaml down

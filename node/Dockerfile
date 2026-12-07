@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # --- production dependencies only --------------------------------------------
-FROM node:26-alpine AS deps
+# Runs on the build host's architecture: the dependencies are pure JavaScript.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
