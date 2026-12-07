@@ -62,9 +62,8 @@ services:
               limit_by: consumer
               policy: local # counters in Kong's own memory: fine for a single Kong instance
 
-  # Each backend's own generated OpenAPI document, by name and without an API key. preserve_host:
-  # backends that build server URLs from the Host header (ASP.NET) then advertise localhost:8000, not
-  # an internal name like dotnet:8080 that a browser can't reach.
+  # Each backend's own generated OpenAPI document, by name and without an API key. None of them lists
+  # a server, so Swagger UI sends "Try it out" calls to the address the page was opened from.
   - name: openapi-dotnet
     url: http://dotnet:8080/openapi.json
     routes: [{ name: openapi-dotnet, paths: ["~/openapi/dotnet\\.json$"], strip_path: true, preserve_host: true }]

@@ -32,6 +32,10 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document,
 {
     document.Info.Title = "Todo API (dotnet backend)";
     document.Info.Version = "1.0.0";
+    // No servers, like the other three backends: Swagger UI then calls the address the page was
+    // opened from. The generated one is built from the request, which reaches this backend as
+    // plain http behind the gateway and a TLS proxy, so an https page could not call it.
+    document.Servers?.Clear();
     return Task.CompletedTask;
 }));
 builder.Services.AddSingleton<IValidator<TodoItemRequest>, TodoItemRequestValidator>();

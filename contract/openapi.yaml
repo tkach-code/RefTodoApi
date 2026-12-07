@@ -90,7 +90,9 @@ info:
     identifier: MIT
 
 servers:
-  - url: http://localhost:8000
+  # Relative: the gateway this document was served from (http://localhost:8000 in development,
+  # the public https address in production).
+  - url: /
     description: Kong gateway (the only entry point for consumers)
   - url: http://localhost:5001
     description: dotnet backend, direct (no API key)
