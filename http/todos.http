@@ -11,7 +11,22 @@
 # Run the "Lifecycle" requests top to bottom: later ones reuse the id the create request returned.
 
 @json = application/json
-@baseUrl = http://localhost:8080
+
+# GW
+#@baseUrl = http://localhost:8080
+
+# DotNet
+#@baseUrl = http://localhost:5001
+
+# Node
+#@baseUrl = http://localhost:5002
+
+# Rust
+@baseUrl = http://localhost:5003
+
+# Go
+#@baseUrl = http://localhost:5004
+
 @apiKey = dev-key
 @seedId = 01A0F67A-3800-7287-B4BE-8DC448864FA5
 @unknownId = 00000000-0000-0000-0000-000000000000
