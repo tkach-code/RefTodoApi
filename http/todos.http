@@ -13,7 +13,7 @@
 @json = application/json
 
 # GW
-#@baseUrl = http://localhost:8080
+@baseUrl = http://localhost:8000
 
 # DotNet
 #@baseUrl = http://localhost:5001
@@ -22,12 +22,12 @@
 #@baseUrl = http://localhost:5002
 
 # Rust
-@baseUrl = http://localhost:5003
+#@baseUrl = http://localhost:5003
 
 # Go
 #@baseUrl = http://localhost:5004
 
-@apiKey = dev-key
+@apiKey = demo-api-key
 @seedId = 01A0F67A-3800-7287-B4BE-8DC448864FA5
 @unknownId = 00000000-0000-0000-0000-000000000000
 
